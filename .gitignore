@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Jira Automation rule exports hold the real web trigger secret (docs/architecture.md §6.1)
+automation-rule-*.json
+
+# Local credentials (never commit)
+token
+*.token

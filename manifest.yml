@@ -1,0 +1,383 @@
+# Ripple: cross-team dependency impact alerts for Jira (Codegeist 2026).
+# Design: docs/architecture.md. Everything here installs automatically except
+# the optional Jira Automation rule (see the Ripple admin page).
+
+modules:
+  trigger:
+    - key: ripple-issue-events
+      function: issue-events
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+      filter:
+        ignoreSelf: true
+
+  scheduledTrigger:
+    - key: ripple-daily
+      function: daily-evaluation
+      interval: day
+
+  webtrigger:
+    - key: ripple-verdict
+      function: verdict-webtrigger
+      urlFormat: v2
+      response:
+        type: dynamic
+
+  jira:entityProperty:
+    - key: ripple-followed-property
+      entityType: issue
+      propertyKey: ripple
+      values:
+        - path: followed
+          type: string
+          searchAlias: rippleFollowed
+
+  jira:issuePanel:
+    - key: ripple-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Ripple
+      icon: resource:static;ripple.svg
+
+  jira:adminPage:
+    - key: ripple-admin-page
+      resource: admin-page
+      resolver:
+        function: resolver
+      render: native
+      title: Ripple
+
+  rovo:agent:
+    - key: ripple-agent
+      name: Ripple
+      description: Tracks cross-team dependencies in Jira and explains what upstream
+        changes mean for your work.
+      icon: resource:static;ripple.svg
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - What's at risk for my program?
+        - What changed upstream this week that affects my work?
+        - Who depends on this work item?
+      actions:
+        - get-dependents
+        - get-risk
+        - get-upstream-changes
+        - find-related
+        - follow-work
+        - confirm-link
+    # Used only by the Automation rule (docs/architecture.md §6.1). No actions on purpose:
+    # an agent started by Automation that tries to call one can end with no reply (ROVO-1148).
+    - key: ripple-impact-check
+      name: Ripple impact check
+      description: Judges whether a change to upstream Jira work affects the downstream
+        work that depends on it. Used by Ripple's Automation rule; for questions, use
+        the Ripple agent.
+      icon: resource:static;ripple.svg
+      prompt: resource:agent-prompt;judge.md
+
+  action:
+    - key: get-dependents
+      name: Get downstream dependents
+      function: act-dependents
+      actionVerb: GET
+      description: >-
+        Lists the downstream work items that depend on an upstream Jira work
+        item, with each one's need-by date, what they said they need, status,
+        forecast and slack. Use it to judge whether a change to the upstream
+        item affects them.
+      inputs:
+        issueKey:
+          title: Upstream work item key
+          type: string
+          required: true
+          description: The key of the upstream work item, like FUL-14.
+    - key: get-risk
+      name: Get dependency risk
+      function: act-risk
+      actionVerb: GET
+      description: >-
+        Returns followed dependencies with status (late, at risk, unknown, on
+        track, done), reasons, forecast and slack. Filter by a downstream work
+        item key or by program name; with neither, returns all.
+      inputs:
+        issueKey:
+          title: Downstream work item key
+          type: string
+          required: false
+          description: Only dependencies of this downstream work item, like NW-88.
+        program:
+          title: Program
+          type: string
+          required: false
+          description: Only dependencies in this program, like Northwind.
+    - key: get-upstream-changes
+      name: Get recent upstream changes
+      function: act-changes
+      actionVerb: GET
+      description: >-
+        Lists recent upstream changes Ripple detected (schedule slips, blocks,
+        quiet work, impacts on stated needs), newest first. Filter by downstream
+        work item key or program.
+      inputs:
+        downstreamKey:
+          title: Downstream work item key
+          type: string
+          required: false
+          description: Only changes affecting this work item.
+        program:
+          title: Program
+          type: string
+          required: false
+          description: Only changes affecting this program.
+        sinceDays:
+          title: Days to look back
+          type: integer
+          required: false
+          description: How many days back to look (default 7, max 90).
+    - key: find-related
+      name: Find related work
+      function: act-related
+      actionVerb: GET
+      description: >-
+        Suggests work items in other projects that look related to a downstream
+        work item, with the signals behind each suggestion (shared keywords,
+        labels, mentions).
+      inputs:
+        issueKey:
+          title: Downstream work item key
+          type: string
+          required: true
+          description: The work item to find related upstream work for.
+        projectKeys:
+          title: Projects to search
+          type: string
+          required: false
+          description: Comma-separated project keys, like "FUL, OPS".
+    - key: follow-work
+      name: Follow upstream work
+      function: act-follow
+      actionVerb: UPDATE
+      description: >-
+        Starts following upstream work for a downstream work item. Confirm the
+        details with the user first.
+      inputs:
+        downstreamKey:
+          title: Downstream work item key
+          type: string
+          required: true
+          description: The work item that depends on the upstream work.
+        scopeType:
+          title: What to follow
+          type: string
+          required: true
+          description: One of "epic" (an epic and its children), "issue" (one work item),
+            or "jql".
+        scopeValue:
+          title: Key or JQL
+          type: string
+          required: true
+          description: The epic or work item key, or the JQL filter.
+        needBy:
+          title: Need-by date
+          type: string
+          required: true
+          description: When the downstream work needs it, as YYYY-MM-DD.
+        need:
+          title: What is needed
+          type: string
+          required: true
+          description: One sentence on what the downstream team needs from the upstream
+            work.
+        program:
+          title: Program
+          type: string
+          required: false
+          description: Optional program name for grouping.
+    - key: confirm-link
+      name: Link and follow related work
+      function: act-link
+      actionVerb: UPDATE
+      description: >-
+        Creates a Jira link between a downstream work item and an upstream work
+        item, and follows the upstream item. Confirm the details with the user
+        first.
+      inputs:
+        downstreamKey:
+          title: Downstream work item key
+          type: string
+          required: true
+          description: The work item that depends on the upstream item.
+        upstreamKey:
+          title: Upstream work item key
+          type: string
+          required: true
+          description: The upstream work item to link and follow.
+        linkType:
+          title: Link type
+          type: string
+          required: true
+          description: '"relates" or "blockedBy" (the downstream item is blocked by the
+            upstream item).'
+        needBy:
+          title: Need-by date
+          type: string
+          required: true
+          description: When the downstream work needs it, as YYYY-MM-DD.
+        need:
+          title: What is needed
+          type: string
+          required: true
+          description: One sentence on what the downstream team needs.
+
+  rovo:mcp:
+    - key: ripple-mcp
+      name: Ripple
+      tools:
+        - get-dependents
+        - get-risk
+        - get-upstream-changes
+        - find-related
+
+  function:
+    - key: issue-events
+      handler: index.issueEventHandler
+    - key: daily-evaluation
+      handler: index.dailyHandler
+      timeoutSeconds: 300
+    - key: verdict-webtrigger
+      handler: index.verdictWebtrigger
+    - key: resolver
+      handler: index.resolverHandler
+    - key: act-dependents
+      handler: index.getDependentsAction
+    - key: act-risk
+      handler: index.getRiskAction
+    - key: act-changes
+      handler: index.getUpstreamChangesAction
+    - key: act-related
+      handler: index.findRelatedAction
+    - key: act-follow
+      handler: index.followWorkAction
+    - key: act-link
+      handler: index.confirmLinkAction
+
+resources:
+  - key: issue-panel
+    path: src/frontend/issuePanel.tsx
+  - key: admin-page
+    path: src/frontend/adminPage.tsx
+  - key: agent-prompt
+    path: resources/agent
+  - key: static
+    path: resources/static
+
+app:
+  id: ari:cloud:ecosystem::app/15c91ee2-dc4d-4111-96a3-57aeb96ed0b6
+  runtime:
+    name: nodejs24.x
+  # Required by rovo:mcp from 5 Jan 2027. Limits: tag 8 chars, description 100,
+  # keywords 50 chars combined.
+  rovo:
+    tag: ripple
+    description: Cross-team dependency alerts for Jira that explain what upstream changes mean for your work.
+    keywords:
+      - dependencies
+      - impact
+      - cross-team
+      - alerts
+  storage:
+    entities:
+      - name: dependency
+        attributes:
+          downstreamKey:
+            type: string
+          ownerAccountId:
+            type: string
+          program:
+            type: string
+          scopeType:
+            type: string
+          scopeValue:
+            type: string
+          needBy:
+            type: string
+          need:
+            type: string
+          createdAt:
+            type: string
+          evaluation:
+            type: any
+        indexes:
+          - downstreamKey
+          - scopeValue
+          - scopeType
+          - program
+          - createdAt
+      - name: membership
+        attributes:
+          dependencyId:
+            type: string
+          upstreamKey:
+            type: string
+        indexes:
+          - dependencyId
+          - upstreamKey
+      - name: alert
+        attributes:
+          dependencyId:
+            type: string
+          downstreamKey:
+            type: string
+          upstreamKey:
+            type: string
+          type:
+            type: string
+          summary:
+            type: string
+          reason:
+            type: string
+          quote:
+            type: string
+          impact:
+            type: string
+          changedBy:
+            type: string
+          createdAt:
+            type: string
+          dedupeKey:
+            type: string
+          notified:
+            type: boolean
+          feedback:
+            type: string
+        indexes:
+          - createdAt
+          - name: by-downstream
+            partition:
+              - downstreamKey
+            range:
+              - createdAt
+          - name: by-dedupe
+            partition:
+              - dedupeKey
+            range:
+              - createdAt
+      - name: dismissal
+        attributes:
+          downstreamKey:
+            type: string
+          upstreamKey:
+            type: string
+        indexes:
+          - downstreamKey
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
