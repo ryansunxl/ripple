@@ -32,6 +32,7 @@ export function validateFollowInput(input: FollowInput): string | null {
     return 'A work item cannot depend on itself.';
   }
   if (!isDay(input.needBy)) return 'Need-by must be a date (YYYY-MM-DD).';
+  if (!input.need.trim()) return 'Say what you need from them, in one sentence.';
   if (input.need.length > MAX_NEED) return `"What I need" must be at most ${MAX_NEED} characters.`;
   if ((input.program ?? '').length > MAX_PROGRAM) return `Program must be at most ${MAX_PROGRAM} characters.`;
   return null;

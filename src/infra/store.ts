@@ -10,11 +10,12 @@ import type { StorePort } from '../services/ports';
 interface DependencyRecord {
   downstreamKey: string;
   ownerAccountId: string;
-  program: string;
+  program?: string;
   scopeType: Dependency['scope']['type'];
   scopeValue: string;
   needBy: string;
-  need: string;
+  /** Required since validateFollowInput; older records may lack it. */
+  need?: string;
   createdAt: string;
   evaluation?: Evaluation;
 }
@@ -25,7 +26,7 @@ interface MembershipRecord {
 }
 
 interface AlertRecord extends Omit<Alert, 'id' | 'upstreamKey'> {
-  upstreamKey: string;
+  upstreamKey?: string;
 }
 
 interface DismissalRecord {
@@ -66,6 +67,17 @@ async function collect<T>(query: Pageable<T>, max = MAX_ROWS): Promise<Array<{ k
   return rows;
 }
 
+/**
+ * KVS custom entities reject an empty string for any attribute
+ * (EMPTY_PROPERTY_VALUE), so optional values are left out of the record
+ * rather than stored as ''.
+ */
+export function withoutEmpty<T extends object>(record: T): T {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, v]) => v !== '' && v !== undefined && v !== null),
+  ) as T;
+}
+
 const toDependency = (id: string, r: DependencyRecord): Dependency => ({
   id,
   ownerAccountId: r.ownerAccountId,
@@ -73,25 +85,27 @@ const toDependency = (id: string, r: DependencyRecord): Dependency => ({
   downstreamKey: r.downstreamKey,
   scope: { type: r.scopeType, value: r.scopeValue },
   needBy: r.needBy,
-  need: r.need,
+  need: r.need ?? '',
   createdAt: r.createdAt,
   ...(r.evaluation ? { evaluation: r.evaluation } : {}),
 });
 
-const toDependencyRecord = (d: Dependency): DependencyRecord => ({
-  downstreamKey: d.downstreamKey,
-  ownerAccountId: d.ownerAccountId,
-  program: d.program ?? '',
-  scopeType: d.scope.type,
-  scopeValue: d.scope.value,
-  needBy: d.needBy,
-  need: d.need,
-  createdAt: d.createdAt,
-  ...(d.evaluation ? { evaluation: d.evaluation } : {}),
-});
+export const toDependencyRecord = (d: Dependency): DependencyRecord =>
+  withoutEmpty({
+    downstreamKey: d.downstreamKey,
+    ownerAccountId: d.ownerAccountId,
+    program: d.program,
+    scopeType: d.scope.type,
+    scopeValue: d.scope.value,
+    needBy: d.needBy,
+    need: d.need,
+    createdAt: d.createdAt,
+    evaluation: d.evaluation,
+  });
 
 const toAlert = (id: string, r: AlertRecord): Alert => ({ ...r, id, upstreamKey: r.upstreamKey || null });
-const toAlertRecord = ({ id: _id, ...rest }: Alert): AlertRecord => ({ ...rest, upstreamKey: rest.upstreamKey ?? '' });
+export const toAlertRecord = ({ id: _id, ...rest }: Alert): AlertRecord =>
+  withoutEmpty({ ...rest, upstreamKey: rest.upstreamKey ?? undefined });
 const newestFirst = (a: Alert, b: Alert) => b.createdAt.localeCompare(a.createdAt);
 
 export class KvsStore implements StorePort {

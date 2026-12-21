@@ -50,6 +50,18 @@ describe('demo storyline', () => {
       program: 'Northwind',
     });
 
+  it('refuses a follow with no stated need', async () => {
+    await expect(
+      followWork(t.services, t.jira, {
+        ownerAccountId: OWNER,
+        downstreamKey: 'NW-88',
+        scope: { type: 'issue', value: 'FUL-1' },
+        needBy: '2027-01-30',
+        need: '   ',
+      }),
+    ).rejects.toThrow(UserError);
+  });
+
   it('follows a discovery epic with no tickets: unknown, quiet, and marked followed', async () => {
     const dep = await follow();
     expect(dep.downstreamKey).toBe('NW-88');
