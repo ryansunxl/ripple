@@ -105,7 +105,7 @@ For judges and new users, a **Load sample program** button on the admin page cre
 ## Challenges I ran into
 
 - **Forge can't call a Rovo agent in the background.** There is no supported API for it yet. The only way to run an agent without a user is the "Use Rovo agent" action in Jira Automation. So the agent runs inside a rule, and its verdict comes back to Ripple through "Send web request" to a Forge web trigger.
-- **Forge apps can't create Automation rules.** I didn't want judges or admins to build a 7-step rule by hand. I captured a working rule export as a template, and the admin page fills in the site's web trigger URL, secret, cloud ID and app IDs when an admin downloads it. Setup is now: **Download rule → Import → Turn on**.
+- **Forge apps can't create Automation rules.** I didn't want judges or admins to build a 7-step rule by hand. I captured a working rule export as a template, and the admin page fills in the site's web trigger URL, secret, cloud ID and app IDs when an admin downloads it. Rovo gives each site's agent its own IDs, and an app can't look them up, so the admin picks the agent once after importing. Setup is now: **Download rule → Import → Pick the agent → Turn on**.
 - **Agents started by Automation are limited.** They can only call `GET` actions, and an agent that calls an action from a rule can end with no reply at all. My fix was to have the rule fetch everything first and hand it to a second agent that has no actions, so it judges from the prompt alone.
 - **A misleading empty body.** For a while every verdict arrived empty, and I blamed the agent. The real cause was that "Send web request" defaults to an *Empty* body; it has to be set to custom data containing `{{agentResponse}}`. The admin page now warns about it.
 - **Permissions.** A comment on the downstream work item can be read by people who can't see the upstream project. So alert comments carry only the upstream key and the type of change. The panel loads details such as quotes, dates and reasons as the viewer, and shows "Restricted" for work they can't browse.
@@ -177,7 +177,7 @@ Forge apps can't create Jira Automation rules, so Ripple gives you a ready-made 
 
 1. On the Ripple admin page, in the **AI impact detection (Rovo)** section, click **Download rule**. Ripple fills in your site's details.
 2. Go to **Global automation** (click **Open Global automation** on the Ripple page). Choose **⋯ → Import rules** and pick the downloaded file. If Jira asks whether to import the rule owner, either answer works.
-3. Open the imported rule. In the **Use Rovo agent** step, re-authenticate the Rovo connection and check that the agent is **Ripple impact check**. Save the rule and turn it on (imported rules start off).
+3. Open the imported rule. The **Use Rovo agent** step says the agent is no longer available. That's expected: Rovo gives the agent a different ID on each site. Choose **Ripple impact check** as the agent again, and re-authenticate the Rovo connection. Save the rule and turn it on (imported rules start off).
 4. Comment again on **Define export file spec**, for example `We're dropping the encoding field from the export.` Within a few minutes the downstream task gets a **high impact** alert with a one-sentence reason and the quote, plus an @mention comment. The admin page shows **Connected**.
 5. Now comment something unrelated, like `Moved standup to 10am`. No alert is raised.
 

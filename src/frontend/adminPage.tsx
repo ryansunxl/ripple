@@ -233,10 +233,10 @@ function AiConnect(props: { ai: AdminView['ai']; onChanged: () => void; onRefres
       <List type="ordered">
         <ListItem>
           <Stack space="space.050">
-            <Text>Download the rule. Ripple fills in this site&apos;s details.</Text>
+            <Text>Download the flow. Ripple fills in this site&apos;s details.</Text>
             <Inline space="space.100" alignBlock="center">
               <Button appearance="primary" isDisabled={preparing} onClick={downloadRule}>
-                {preparing ? 'Preparing…' : 'Download rule'}
+                {preparing ? 'Preparing…' : 'Download flow'}
               </Button>
               {downloadUrl && (
                 <LinkButton appearance="subtle-link" href={downloadUrl} target="_blank">
@@ -248,7 +248,7 @@ function AiConnect(props: { ai: AdminView['ai']; onChanged: () => void; onRefres
         </ListItem>
         <ListItem>
           <Stack space="space.050">
-            <Text>In Global automation, choose ⋯ → Import rules, and pick the file. If it asks whether to import the owner, either answer works.</Text>
+            <Text>In Global automation, choose ⋯ → Import flows, and pick the file.</Text>
             <Inline>
               <LinkButton href={ai.automationPath} target="_blank">
                 Open Global automation
@@ -257,9 +257,16 @@ function AiConnect(props: { ai: AdminView['ai']; onChanged: () => void; onRefres
           </Stack>
         </ListItem>
         <ListItem>
-          <Text>
-            Open &quot;{ai.ruleName}&quot;. In its &quot;Use Rovo agent&quot; step, re-authenticate the connection when Jira asks (imported connections always need this), and check the agent is &quot;{ai.ruleAgentName}&quot;. Then turn the rule on: imported rules start off.
-          </Text>
+          <Stack space="space.100">
+            <Text>
+              Open &quot;{ai.ruleName}&quot;. In its &quot;Use Rovo agent&quot; step, choose &quot;{ai.ruleAgentName}&quot; as the agent, and re-authenticate the connection when Jira asks (imported connections always need this). Save the rule and turn it on: imported rules start off.
+            </Text>
+            <SectionMessage appearance="warning" title={`Important: choose "${ai.ruleAgentName}" again`}>
+              <Text>
+                Jira says &quot;The agent selected for this rule is no longer available.&quot; That&apos;s expected: Rovo gives the agent a different ID on each site, so the imported rule can&apos;t keep it. The rule can&apos;t run until you choose the agent again.
+              </Text>
+            </SectionMessage>
+          </Stack>
         </ListItem>
       </List>
       <Text>Then add a comment to any followed work item to try it. This page updates by itself.</Text>

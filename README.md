@@ -34,7 +34,7 @@ Then, in Jira:
 1. Go to **Jira settings → Apps → Ripple** and **connect AI impact detection**:
    1. Click **Download rule**.
    2. Import the file in Global automation (⋯ → Import rules).
-   3. Open the rule, re-authenticate its Rovo connection, and turn it on.
+   3. Open the rule. In its **Use Rovo agent** step, choose **Ripple impact check** again (agent IDs differ on each site) and re-authenticate its Rovo connection. Save it and turn it on.
 
    Forge apps can't create Automation rules themselves, so Ripple hands you a ready-made one. Without it, anyone can still click **Ask Ripple to check** on a possible-impact alert.
 2. *(Optional)* At the bottom of the same page, click **Load sample program**, choosing two projects. Follow the test script it shows.

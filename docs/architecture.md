@@ -31,7 +31,7 @@ Items marked **(verify)** are unconfirmed against current Forge docs. Each one i
 
 **Decision.**
 
-- **Ship the rule as a file.** Jira Automation can import rules from JSON (Global automation → ⋯ → Import rules; imported rules start disabled). Ripple keeps a template captured from a real export and fills in the installing site's values when an admin downloads it. Setup becomes **Download rule → Import → Turn on**.
+- **Ship the rule as a file.** Jira Automation can import rules from JSON (Global automation → ⋯ → Import rules; imported rules start disabled). Ripple keeps a template captured from a real export and fills in the installing site's values when an admin downloads it. Setup becomes **Download rule → Import → Pick the agent → Turn on** (the agent's IDs differ on each site; see §6.1).
 - **AI with no setup.** Every possible-impact alert in the panel has **Ask Ripple to check**, which opens the agent in chat with the change filled in.
 - The manual steps stay on the admin page as a fallback, and are how the template is first captured.
 
@@ -144,8 +144,8 @@ When an issue becomes part of a followed scope, Ripple sets the issue property `
   The actor stays as is: it's the Automation for Jira account, the same on every site.
 - **What the export showed about the agent.** The *Use Rovo agent* step names the agent by ids that Ripple can't compute: `agentId`/`agentNamedId` (a UUID), `activationId`, and `agentAAID` (the agent's account, `712020:…`). There is no app or environment id in it. These may only be valid on the dev site and the development environment.
 - **What the import asks (tested 2026-12-20, same site).** Jira asks whether to import the owner, and the imported Rovo connection must be re-authenticated in the *Use Rovo agent* step. A file with no connection and no author was also tried. Both prompts still appeared, and the connection broke, so the file keeps them. The admin page's steps 2 and 3 tell admins to expect both prompts, and to check that the agent is *Ripple impact check*.
+- **Agent ids don't carry over (tested 2026-12-22, second site, production install).** After import, the *Use Rovo agent* step shows the right name but says "The agent selected for this rule is no longer available". The admin has to choose *Ripple impact check* again. The admin page, README and testing instructions say so.
 - **Unverified:**
-  - whether those agent ids carry over to another site or to the production environment
   - whether Forge keeps the `Content-Disposition` header
   - whether the `/jira/settings/automation` link opens Global automation
 
