@@ -9,6 +9,12 @@ import ForgeReconciler, {
   Inline,
   Label,
   Lozenge,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  ModalTransition,
   SectionMessage,
   Select,
   Spinner,
@@ -98,11 +104,19 @@ interface FollowDraft {
   program: string;
   /** Set when the draft came from a suggestion: confirming also creates a Jira link. */
   linkKind?: 'relates' | 'blockedBy';
+  /** The suggested item's summary, shown in the dialog so the user knows what they picked. */
+  summary?: string;
 }
 
 const emptyDraft = (): FollowDraft => ({ scopeType: 'epic', scopeValue: '', needBy: inDays(30), need: '', program: '' });
 
-function FollowForm(props: { draft: FollowDraft; onCancel: () => void; onSaved: () => void }) {
+const LINK_TEXT = { relates: 'relates to', blockedBy: 'is blocked by' } as const;
+
+/**
+ * Shown as a modal, not inline: it opens from the suggestion list at the bottom of the
+ * panel, and an inline form at the top was off screen when the list was long.
+ */
+function FollowForm(props: { draft: FollowDraft; onCancel: () => void; onSaved: (draft: FollowDraft) => void }) {
   const [draft, setDraft] = useState(props.draft);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +136,7 @@ function FollowForm(props: { draft: FollowDraft; onCancel: () => void; onSaved: 
       } else {
         await call('follow', { ...draft });
       }
-      props.onSaved();
+      props.onSaved(draft);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -131,57 +145,71 @@ function FollowForm(props: { draft: FollowDraft; onCancel: () => void; onSaved: 
   };
 
   return (
-    <Box padding="space.100" backgroundColor="color.background.neutral">
-      <Stack space="space.100">
-        <Heading size="xsmall">{draft.linkKind ? `Follow ${draft.scopeValue}` : 'Follow upstream work'}</Heading>
-        {!draft.linkKind && (
-          <>
-            <Label labelFor="scopeType">What to follow</Label>
-            <Select
-              inputId="scopeType"
-              options={SCOPE_OPTIONS}
-              value={SCOPE_OPTIONS.find((o) => o.value === draft.scopeType)}
-              onChange={(o: { value: string }) => set({ scopeType: o.value })}
-            />
-            <Label labelFor="scopeValue">{draft.scopeType === 'jql' ? 'JQL' : 'Work item key'}</Label>
-            <Textfield
-              id="scopeValue"
-              placeholder={draft.scopeType === 'jql' ? 'project = FUL AND labels = statements' : 'FUL-1'}
-              value={draft.scopeValue}
-              onChange={(e) => set({ scopeValue: e.target.value })}
-            />
-          </>
-        )}
-        <Label labelFor="needBy">Need it by</Label>
-        <DatePicker id="needBy" value={draft.needBy} onChange={(v: string) => set({ needBy: v })} />
-        <Label labelFor="need">What I need from them (one sentence)</Label>
-        <Textfield
-          id="need"
-          placeholder="Final export file format: fields and encoding"
-          value={draft.need}
-          onChange={(e) => set({ need: e.target.value })}
-        />
-        {!draft.linkKind && (
-          <>
-            <Label labelFor="program">Program (optional)</Label>
-            <Textfield id="program" placeholder="Northwind" value={draft.program} onChange={(e) => set({ program: e.target.value })} />
-          </>
-        )}
-        {error && (
-          <SectionMessage appearance="error">
-            <Text>{error}</Text>
-          </SectionMessage>
-        )}
-        <ButtonGroup>
-          <Button appearance="primary" isDisabled={saving} onClick={submit}>
-            {saving ? 'Following…' : draft.linkKind ? 'Link and follow' : 'Follow'}
-          </Button>
-          <Button appearance="subtle" onClick={props.onCancel}>
-            Cancel
-          </Button>
-        </ButtonGroup>
-      </Stack>
-    </Box>
+    <Modal onClose={props.onCancel}>
+      <ModalHeader>
+        <ModalTitle>{draft.linkKind ? `Follow ${draft.scopeValue}` : 'Follow upstream work'}</ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <Stack space="space.100">
+          {draft.linkKind && (
+            <Text>
+              {draft.summary && (
+                <>
+                  <Strong>{draft.scopeValue}</Strong> {draft.summary}.{' '}
+                </>
+              )}
+              Creates a Jira link (this item {LINK_TEXT[draft.linkKind]} {draft.scopeValue}) and alerts you when {draft.scopeValue} changes.
+            </Text>
+          )}
+          {!draft.linkKind && (
+            <>
+              <Label labelFor="scopeType">What to follow</Label>
+              <Select
+                inputId="scopeType"
+                options={SCOPE_OPTIONS}
+                value={SCOPE_OPTIONS.find((o) => o.value === draft.scopeType)}
+                onChange={(o: { value: string }) => set({ scopeType: o.value })}
+              />
+              <Label labelFor="scopeValue">{draft.scopeType === 'jql' ? 'JQL' : 'Work item key'}</Label>
+              <Textfield
+                id="scopeValue"
+                placeholder={draft.scopeType === 'jql' ? 'project = FUL AND labels = statements' : 'FUL-1'}
+                value={draft.scopeValue}
+                onChange={(e) => set({ scopeValue: e.target.value })}
+              />
+            </>
+          )}
+          <Label labelFor="needBy">Need it by</Label>
+          <DatePicker id="needBy" value={draft.needBy} onChange={(v: string) => set({ needBy: v })} />
+          <Label labelFor="need">What I need from them (one sentence)</Label>
+          <Textfield
+            id="need"
+            placeholder="Final export file format: fields and encoding"
+            value={draft.need}
+            onChange={(e) => set({ need: e.target.value })}
+          />
+          {!draft.linkKind && (
+            <>
+              <Label labelFor="program">Program (optional)</Label>
+              <Textfield id="program" placeholder="Northwind" value={draft.program} onChange={(e) => set({ program: e.target.value })} />
+            </>
+          )}
+          {error && (
+            <SectionMessage appearance="error">
+              <Text>{error}</Text>
+            </SectionMessage>
+          )}
+        </Stack>
+      </ModalBody>
+      <ModalFooter>
+        <Button appearance="subtle" onClick={props.onCancel}>
+          Cancel
+        </Button>
+        <Button appearance="primary" isDisabled={saving} onClick={submit}>
+          {saving ? 'Following…' : draft.linkKind ? 'Link and follow' : 'Follow'}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 
@@ -277,7 +305,7 @@ function AlertRow(props: {
   );
 }
 
-function Suggestions(props: { onFollow: (draft: FollowDraft) => void }) {
+function Suggestions(props: { followed: string[]; onFollow: (draft: FollowDraft) => void }) {
   const [projects, setProjects] = useState('');
   const [items, setItems] = useState<Candidate[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -322,23 +350,33 @@ function Suggestions(props: { onFollow: (draft: FollowDraft) => void }) {
           <Text>
             <Em>{c.signals.join(' · ')}</Em>
           </Text>
-          <ButtonGroup>
-            <Button
-              spacing="compact"
-              onClick={() => props.onFollow({ ...emptyDraft(), scopeType: 'issue', scopeValue: c.key, linkKind: 'relates' })}
-            >
-              Follow (relates to)
-            </Button>
-            <Button
-              spacing="compact"
-              onClick={() => props.onFollow({ ...emptyDraft(), scopeType: 'issue', scopeValue: c.key, linkKind: 'blockedBy' })}
-            >
-              Follow (blocked by)
-            </Button>
-            <Button spacing="compact" appearance="subtle" onClick={() => dismiss(c.key)}>
-              Not related
-            </Button>
-          </ButtonGroup>
+          {props.followed.includes(c.key) ? (
+            <Inline>
+              <Lozenge appearance="success">Following</Lozenge>
+            </Inline>
+          ) : (
+            <ButtonGroup>
+              <Button
+                spacing="compact"
+                onClick={() =>
+                  props.onFollow({ ...emptyDraft(), scopeType: 'issue', scopeValue: c.key, linkKind: 'relates', summary: c.summary })
+                }
+              >
+                Follow (relates to)
+              </Button>
+              <Button
+                spacing="compact"
+                onClick={() =>
+                  props.onFollow({ ...emptyDraft(), scopeType: 'issue', scopeValue: c.key, linkKind: 'blockedBy', summary: c.summary })
+                }
+              >
+                Follow (blocked by)
+              </Button>
+              <Button spacing="compact" appearance="subtle" onClick={() => dismiss(c.key)}>
+                Not related
+              </Button>
+            </ButtonGroup>
+          )}
         </Stack>
       ))}
     </Stack>
@@ -351,6 +389,8 @@ const App = () => {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<FollowDraft | null>(null);
+  /** Suggestions followed in this session, marked in the list once the dialog closes. */
+  const [followed, setFollowed] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -419,22 +459,11 @@ const App = () => {
 
           <Stack space="space.100">
             <Heading size="small">This item depends on</Heading>
-            {panel.dependencies.length === 0 && !form && <Text>Nothing yet. Follow another team's epic, work item, or JQL filter.</Text>}
+            {panel.dependencies.length === 0 && <Text>Nothing yet. Follow another team's epic, work item, or JQL filter.</Text>}
             {panel.dependencies.map((d) => (
               <DependencyRow key={d.id} dep={d} onChanged={load} onError={setError} />
             ))}
-            {form ? (
-              <FollowForm
-                draft={form}
-                onCancel={() => setForm(null)}
-                onSaved={() => {
-                  setForm(null);
-                  void load();
-                }}
-              />
-            ) : (
-              <Button onClick={() => setForm(emptyDraft())}>Follow upstream work</Button>
-            )}
+            <Button onClick={() => setForm(emptyDraft())}>Follow upstream work</Button>
           </Stack>
 
           {panel.alerts.length > 0 && (
@@ -467,7 +496,21 @@ const App = () => {
             </Stack>
           )}
 
-          <Suggestions onFollow={(draft) => setForm(draft)} />
+          <Suggestions followed={followed} onFollow={(draft) => setForm(draft)} />
+
+          <ModalTransition>
+            {form && (
+              <FollowForm
+                draft={form}
+                onCancel={() => setForm(null)}
+                onSaved={(saved) => {
+                  if (saved.linkKind) setFollowed((keys) => [...keys, saved.scopeValue]);
+                  setForm(null);
+                  void load();
+                }}
+              />
+            )}
+          </ModalTransition>
         </>
       )}
     </Stack>
